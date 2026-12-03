@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Live weather forecast for Kuala Lumpur, Selangor, Putrajaya, Johor, Melaka and Penang, from MET Malaysia via data.gov.my.">
+  <title>Malaysia Weather: KL, Selangor, Johor, Melaka &amp; Penang · MET Malaysia forecast</title>
+  <link rel="stylesheet" href="__LEAFLET_CSS__" integrity="__LEAFLET_CSS_SRI__" crossorigin="anonymous">
+  <style>
+    :root { color-scheme: light; --ink:#102a43; --muted:#627d98; --line:#e3ebf2; --teal:#117c78; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f3f7fa; color:var(--ink); font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .page { width:min(1180px, calc(100% - 40px)); margin:0 auto; padding:34px 0 52px; }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:26px; }
+    .brand { display:flex; align-items:center; gap:11px; font-size:14px; font-weight:750; letter-spacing:.02em; }
+    .brand-mark { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; background:#d8f0ec; color:var(--teal); font-size:19px; }
+    .source { color:var(--muted); font-size:12px; }
+    .hero { position:relative; overflow:hidden; padding:34px 38px; border-radius:24px; color:white;
+      background:radial-gradient(ellipse at 88% 15%,rgba(95,212,195,.35),transparent 33%),linear-gradient(115deg,#102a43 0%,#155e75 70%,#117c78 100%); box-shadow:0 16px 38px rgba(16,42,67,.15); }
+    .hero::after { content:""; position:absolute; width:230px; height:230px; right:5%; bottom:-175px; border:1px solid rgba(255,255,255,.16); border-radius:50%; box-shadow:0 0 0 26px rgba(255,255,255,.035),0 0 0 54px rgba(255,255,255,.025); }
+    .eyebrow { margin:0 0 8px; color:#a9e5d9; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+    h1 { margin:0; max-width:700px; font-size:clamp(30px,5vw,46px); line-height:1.08; letter-spacing:-.04em; }
+    .hero-copy { margin:13px 0 0; color:#d3e5ed; font-size:15px; }
+    .hero-meta { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; margin-top:24px; color:#e0edf2; font-size:13px; }
+    .hero-meta > span::before { content:""; display:inline-block; width:7px; height:7px; margin:0 9px 1px 0; border-radius:50%; background:#78dfc0; }
+    .hero-meta > span.stale::before { background:#f0b429; }
+    .refresh-btn { position:relative; z-index:1; padding:6px 13px; border:1px solid rgba(255,255,255,.35); border-radius:999px; background:rgba(255,255,255,.12); color:#fff; font:inherit; font-size:12px; font-weight:650; cursor:pointer; }
+    .refresh-btn:hover { background:rgba(255,255,255,.22); }
+    .refresh-btn:disabled { opacity:.6; cursor:progress; }
+    .refresh-btn:focus-visible { outline:2px solid #a9e5d9; outline-offset: 2px; }
+    .alert { display:flex; gap:12px; margin:16px 0 0; padding:13px 17px; border:1px solid #f0d28a; border-radius:15px; background:#fff8e6; color:#6b4a00; font-size:13px; }
+    .alert.ok { border-color:#cfe6dc; background:#f1faf5; color:#2c6a54; }
+    .alert.muted { border-color:var(--line); background:#fff; color:var(--muted); }
+    .alert .ico { font-size:18px; line-height:1.3; }
+    .alert strong { display:block; font-size:14px; color:inherit; }
+    .alert details { margin-top:5px; }
+    .alert summary { cursor:pointer; font-weight:650; }
+    .alert p { margin:6px 0 0; white-space:pre-line; }
+    .alert a { color:inherit; }
+    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:18px 0 22px; }
+    .stat { min-height:94px; padding:17px 20px; border:1px solid var(--line); border-radius:17px; background:#fff; box-shadow:0 4px 16px rgba(16,42,67,.035); }
+    .stat-label { color:var(--muted); font-size:12px; font-weight:650; }
+    .stat-value { margin-top:4px; font-size:24px; font-weight:780; letter-spacing:-.035em; }
+    .stat-value small { font-size:13px; color:#8296a8; font-weight:600; letter-spacing:0; }
+    .outlook { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:0 0 32px; }
+    @media (max-width:900px) { .outlook { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .outlook-card { display:flex; align-items:center; gap:13px; padding:14px 17px; border:1px solid var(--line); border-radius:17px; background:#fff; box-shadow:0 4px 14px rgba(16,42,67,.035); }
+    .outlook-card .weather-icon { flex:none; }
+    .outlook-card h3 { margin:0; font-size:15px; }
+    .outlook-card p { margin:0; color:#42627a; font-size:12.5px; }
+    .section-head { display:flex; justify-content:space-between; align-items:end; gap:18px; margin-bottom:14px; }
+    h2 { margin:0; font-size:22px; letter-spacing:-.025em; }
+    .section-note { margin:3px 0 0; color:var(--muted); font-size:13px; }
+    .tools { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:9px; }
+    .search, .select { padding:10px 13px; border:1px solid #d7e2eb; border-radius:11px; background:#fff; color:var(--ink); font:inherit; outline:none; }
+    .search { width:200px; }
+    .search:focus, .select:focus-visible { border-color:#56aaa2; box-shadow:0 0 0 3px rgba(17,124,120,.12); }
+    .filter { padding:10px 12px; border:1px solid #d7e2eb; border-radius:11px; background:#fff; color:#35516c; font:inherit; cursor:pointer; }
+    .filter.active { border-color:#117c78; background:#e4f4f1; color:#086a66; }
+    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; }
+    .area-card { display:flex; flex-direction:column; min-height:196px; padding:17px; border:1px solid var(--line); border-radius:17px; background:#fff; box-shadow:0 4px 14px rgba(16,42,67,.035); transition:transform .16s ease,box-shadow .16s ease; }
+    .area-card:hover { transform:translateY(-2px); box-shadow:0 9px 22px rgba(16,42,67,.09); }
+    .card-top { display:flex; align-items:center; justify-content:space-between; }
+    .weather-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:14px; background:#edf5fb; font-size:24px; }
+    .weather-icon.rain { background:#e7f0fb; } .weather-icon.storm { background:#ece8f8; } .weather-icon.sun { background:#fff5db; } .weather-icon.cloud { background:#eaf4f5; } .weather-icon.wind { background:#e9f4ef; }
+    .area-tag { color:#8296a8; font-size:9px; font-weight:800; letter-spacing:.12em; text-align:right; text-transform:uppercase; }
+    h3 { margin:14px 0 2px; font-size:16px; letter-spacing:-.015em; }
+    .condition { min-height:23px; margin:0; color:#42627a; font-size:13px; }
+    .temp { margin:6px 0 0; font-size:13px; font-weight:700; color:#35516c; }
+    .periods { display:flex; gap:10px; margin:8px 0 0; color:#627d98; font-size:11.5px; }
+    .periods span { white-space:nowrap; }
+    .card-foot { margin:auto 0 0; padding-top:10px; border-top:1px solid #eef2f6; color:#8296a8; font-size:11px; }
+    .card-foot strong { color:#506b80; font-weight:650; }
+    .week { margin:10px 0 0; font-size:11.5px; color:#506b80; }
+    .week summary { cursor:pointer; font-weight:650; color:#117c78; }
+    .week ul { margin:6px 0 0; padding:0; list-style:none; }
+    .week li { display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-top:1px solid #f0f4f7; }
+    .week li span:last-child { text-align:right; }
+    .empty { grid-column:1/-1; padding:28px; border:1px dashed #cbd9e4; border-radius:16px; color:var(--muted); text-align:center; }
+    footer { display:flex; justify-content:space-between; gap:14px; margin-top:27px; padding-top:17px; border-top:1px solid var(--line); color:#8296a8; font-size:11px; }
+    footer a { color:#627d98; }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+    @media (max-width:900px) { .grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width:650px) { .page { width:min(100% - 26px,1180px); padding-top:20px; } .hero { padding:26px 23px; border-radius:19px; } .stats { gap:9px; } .stat { padding:13px; min-height:82px; } .stat-value { font-size:20px; } .outlook { grid-template-columns:1fr; gap:9px; } .section-head { align-items:stretch; flex-direction:column; } .tools { width:100%; justify-content:stretch; } .search { flex:1 1 100%; min-width:0; } .select { flex:1; min-width:0; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .area-card { padding:13px; min-height:190px; } footer { flex-direction:column; } }
+    @media (max-width:390px) { .stats { grid-template-columns:1fr; } .grid { grid-template-columns:1fr; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; } }
+
+    #forecast-grid[hidden], .area-card[hidden], #map-panel[hidden] { display: none !important; }
+    html.view-map #forecast-grid { display: none !important; }
+    html.view-map #map-panel { display: flex !important; }
+    .view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; }
+    .state-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { padding: 7px 12px; border: 1px solid #d7e2eb; border-radius: 999px; background: #fff; color: #35516c; font: inherit; font-size: 13px; cursor: pointer; }
+    .chip.active { border-color: #117c78; background: #e4f4f1; color: #086a66; font-weight: 700; }
+    .chip:focus-visible { outline: 2px solid #117c78; outline-offset: 2px; }
+    .view-toggle { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid #d7e2eb; border-radius: 11px; background: #fff; }
+    .view-btn { padding: 7px 14px; border: 0; border-radius: 8px; background: transparent; color: #35516c; font: inherit; cursor: pointer; }
+    .view-btn.active { background: #e4f4f1; color: #086a66; font-weight: 700; }
+    .view-btn:focus-visible { outline: 2px solid #117c78; outline-offset: 2px; }
+    .map-panel { display: flex; flex-direction: column; height: min(72vh, 700px); min-height: 480px; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(16,42,67,.035); }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fff; color: #35516c; font-size: 12px; }
+    .map-legend .key { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
+    .map-legend .sun { background: #e2b000; }
+    .map-legend .rain { background: #3b82c4; }
+    .map-legend .storm { background: #7c5cc4; }
+    .map-legend .wind { background: #3d9a78; }
+    #wx-map { flex: 1; width: 100%; min-height: 0; background: #d5e4ee; }
+    #wx-map img { max-width: none; }
+    .leaflet-container { font: inherit; }
+    .leaflet-div-icon.wx-icon { background: transparent; border: none; }
+    .wx-pin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: #edf5fb; box-shadow: 0 2px 8px rgba(16,42,67,.35); font-size: 14px; line-height: 1; }
+    .wx-pin.rain { background: #d6e6f8; box-shadow: 0 0 0 2px #3b82c4, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.storm { background: #e4dcf6; box-shadow: 0 0 0 2px #7c5cc4, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.sun { background: #ffe8a3; box-shadow: 0 0 0 2px #e2b000, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.cloud { background: #e7f3f4; box-shadow: 0 0 0 2px #6f9aa3, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.wind { background: #d9f0e6; box-shadow: 0 0 0 2px #3d9a78, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pop { display: flex; flex-direction: column; gap: 2px; min-width: 150px; color: #102a43; }
+    .wx-pop strong { font-size: 14px; letter-spacing: -.01em; }
+    .wx-pop span { color: #42627a; font-size: 13px; }
+    .wx-pop em { color: #8296a8; font-size: 11px; font-style: normal; }
+    .leaflet-popup-content { margin: 10px 12px; }
+    .leaflet-popup-content-wrapper { border-radius: 12px; }
+    .leaflet-tooltip { padding: 4px 8px; border: 0; border-radius: 8px; background: #102a43; color: #fff; font: 12px/1.35 Inter, system-ui, sans-serif; box-shadow: none; }
+    .leaflet-tooltip-top::before { border-top-color: #102a43; }
+    .map-fallback { margin: auto; padding: 28px 18px; color: var(--muted); text-align: center; }
+    @media (max-width: 650px) {
+      .view-toggle { width: 100%; }
+      .view-btn { flex: 1; }
+      .map-panel { height: 70vh; min-height: 420px; }
+      .state-chips { width: 100%; }
+    }
+  </style>
+  <script>
+    try { if (localStorage.getItem('kl-dashboard-view') === 'map') document.documentElement.classList.add('view-map'); } catch (e) {}
+  </script>
+</head>
+<body>
+  <main class="page">
+    <div class="topline"><div class="brand"><span class="brand-mark" aria-hidden="true">☁</span> MALAYSIA WEATHER</div><div class="source">Official MET Malaysia forecast · data.gov.my</div></div>
+    <section class="hero" aria-labelledby="title">
+      <p class="eyebrow">Daily forecast · west and south peninsula</p>
+      <h1 id="title">Malaysia Weather: KL, Selangor, Johor, Melaka &amp; Penang.</h1>
+      <p class="hero-copy">Today's conditions by district and town in Kuala Lumpur, Selangor, Putrajaya, Johor, Melaka and Penang, from the latest MET Malaysia forecast.</p>
+      <div class="hero-meta">
+        <span id="updated" aria-live="polite">Loading…</span>
+        <span id="today-label"></span>
+        <button class="refresh-btn" id="refresh" type="button">↻ Refresh now</button>
+      </div>
+    </section>
+    <div id="warning-slot" aria-live="polite"></div>
+    <section class="stats" aria-label="Forecast summary">
+      <div class="stat"><div class="stat-label">Locations covered</div><div class="stat-value" id="stat-count">–</div></div>
+      <div class="stat"><div class="stat-label">Rain or thunderstorms today</div><div class="stat-value" id="stat-rain">–</div></div>
+      <div class="stat"><div class="stat-label">Temperature range today</div><div class="stat-value" id="stat-temp">–</div></div>
+    </section>
+    <section class="outlook" id="outlook" aria-label="State outlook"></section>
+    <section aria-labelledby="areas-title">
+      <div class="section-head"><div><h2 id="areas-title">Forecast by location</h2><p class="section-note">Filter by state, search, or show only rainy places.</p></div>
+        <div class="tools">
+          <input class="search" id="search" type="search" placeholder="Search locations…" aria-label="Search locations">
+          <select class="select" id="type-filter" aria-label="Filter by type"><option value="">All types</option><option value="Town">Towns</option><option value="District">Districts</option><option value="Attraction">Attractions</option></select>
+          <button class="filter" id="rain-filter" type="button" aria-pressed="false">☂ Rain only</button>
+        </div>
+      </div>
+      <div class="view-row">
+        <div class="view-toggle" role="group" aria-label="Dashboard view">
+          <button class="view-btn active" id="view-cards" type="button" aria-pressed="true">Cards</button>
+          <button class="view-btn" id="view-map" type="button" aria-pressed="false">Map</button>
+        </div>
+        <div class="state-chips" id="state-chips" role="group" aria-label="Filter by state">
+          <button class="chip active" type="button" data-state="" aria-pressed="true">All</button>
+          <button class="chip" type="button" data-state="Kuala Lumpur" aria-pressed="false">KL</button>
+          <button class="chip" type="button" data-state="Selangor" aria-pressed="false">Selangor</button>
+          <button class="chip" type="button" data-state="Putrajaya" aria-pressed="false">Putrajaya</button>
+          <button class="chip" type="button" data-state="Johor" aria-pressed="false">Johor</button>
+          <button class="chip" type="button" data-state="Melaka" aria-pressed="false">Melaka</button>
+          <button class="chip" type="button" data-state="Penang" aria-pressed="false">Penang</button>
+        </div>
+      </div>
+      <div class="grid" id="forecast-grid"><div class="empty">Loading forecast…</div></div>
+      <div class="map-panel" id="map-panel" hidden>
+        <div class="map-legend" aria-hidden="true"><span><i class="key sun"></i>No rain</span><span><i class="key rain"></i>Rain</span><span><i class="key storm"></i>Thunderstorms</span><span><i class="key wind"></i>Haze</span></div>
+        <div id="wx-map" role="region" aria-label="Map of forecast locations in KL, Selangor, Johor, Melaka and Penang"></div>
+      </div>
+      <p class="section-note" id="result-count" aria-live="polite" style="margin-top:13px"></p>
+    </section>
+    <footer><span>Source: Malaysian Meteorological Department (MET Malaysia) via <a href="https://developer.data.gov.my/realtime-api/weather">api.data.gov.my</a> · CC BY 4.0 · map © OpenStreetMap</span><span>Forecasts describe expected conditions; they are not live sensor readings.</span></footer>
+  </main>
+  <script id="wx-data" type="application/json">__SNAPSHOT_JSON__</script>
+  <script src="__LEAFLET_JS__" integrity="__LEAFLET_JS_SRI__" crossorigin="anonymous"></script>
+  <script>
+(function () {
+  'use strict';
+  const SNAP = JSON.parse(document.getElementById('wx-data').textContent);
+  const TERMS = SNAP.terms;
+  const CFG = SNAP.config;
+  const TZ = 'Asia/Kuala_Lumpur';
+  const REFRESH_MS = 30 * 60 * 1000;
+  const VIEW_KEY = 'kl-dashboard-view';
+  const STATE_KEY = 'kl-dashboard-state';
+  const STATE_VALUES = ['', 'Kuala Lumpur', 'Selangor', 'Putrajaya', 'Johor', 'Melaka', 'Penang'];
+  const PENINSULA_BOUNDS = [[1.15, 100.05], [5.65, 104.45]];
+  const $ = function (id) { return document.getElementById(id); };
+  const locById = {};
+  SNAP.locations.forEach(function (l) { locById[l.id] = l; });
+
+  const state = {
+    rows: SNAP.rows, warnings: SNAP.warnings, warningsOk: SNAP.warningsOk,
+    stamp: new Date(SNAP.fetchedAt), live: false, error: '', rainyOnly: false, stateFilter: ''
+  };
+  let map = null, layer = null, busy = false;
+
+  /* ---------- translation (same rules as the Python pipeline) ---------- */
+  function translate(text) {
+    if (!text) return '';
+    let rest = String(text).trim().toLowerCase();
+    let area = '';
+    const areaKeys = Object.keys(TERMS.area);
+    for (let i = 0; i < areaKeys.length; i++) {
+      const suffix = ' ' + areaKeys[i];
+      if (rest.endsWith(suffix)) { rest = rest.slice(0, -suffix.length).trim(); area = TERMS.area[areaKeys[i]]; break; }
+    }
+    let prefix = null, suffixTpl = null;
+    const extKeys = Object.keys(TERMS.extent);
+    for (let i = 0; i < extKeys.length; i++) {
+      const s = ' ' + extKeys[i];
+      if (rest.endsWith(s)) { rest = rest.slice(0, -s.length).trim(); prefix = TERMS.extent[extKeys[i]][0]; suffixTpl = TERMS.extent[extKeys[i]][1]; break; }
+      if (rest === extKeys[i]) return String(text).trim();
+    }
+    let base = TERMS.base[rest];
+    if (base === undefined) return String(text).trim();
+    if (prefix) base = prefix.replace('{}', base.toLowerCase());
+    else if (suffixTpl) base = suffixTpl.replace('{}', base);
+    return base + area;
+  }
+  function translateWhen(text) { const k = String(text || '').trim().toLowerCase(); return TERMS.when[k] || String(text || '').trim(); }
+  function kindOf(malay) {
+    const t = String(malay || '').toLowerCase();
+    if (t.indexOf('ribut') >= 0) return ['⛈️', 'storm'];
+    if (t.indexOf('tiada hujan') >= 0) return ['🌤️', 'sun'];
+    if (t.indexOf('hujan') >= 0) return ['🌧️', 'rain'];
+    if (t.indexOf('jerebu') >= 0) return ['🌫️', 'wind'];
+    return ['🌥️', 'cloud'];
+  }
+  function rainy(malay) { const k = kindOf(malay)[1]; return k === 'rain' || k === 'storm'; }
+
+  /* ---------- time helpers (always Malaysia time) ---------- */
+  function mytDate(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d || new Date()); }
+  function mytClock(d) { return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d); }
+  function mytDay(dateStr, long) {
+    const d = new Date(dateStr + 'T12:00:00+08:00');
+    return new Intl.DateTimeFormat('en-GB', long ? { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'short' } : { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  }
+  function mytNowIso() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 19); }
+
+  /* ---------- data ---------- */
+  function todayRow(id) {
+    const list = state.rows[id];
+    if (!list || !list.length) return null;
+    const today = mytDate();
+    const sorted = list.slice().sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    return sorted.find(function (r) { return r[0] >= today; }) || sorted[sorted.length - 1];
+  }
+  function normaliseApi(rows) {
+    const out = {};
+    rows.forEach(function (r) {
+      const id = r && r.location && r.location.location_id;
+      if (!id || !locById[id]) return;
+      (out[id] = out[id] || []).push([r.date, r.morning_forecast, r.afternoon_forecast, r.night_forecast, r.summary_forecast, r.summary_when, r.min_temp, r.max_temp]);
+    });
+    Object.keys(out).forEach(function (id) { out[id].sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }); });
+    return out;
+  }
+  function relevantWarnings(list) {
+    const re = new RegExp(CFG.warningRegex, 'i');
+    const now = mytNowIso();
+    return list.filter(function (w) {
+      const title = ((w.warning_issue && w.warning_issue.title_en) || '').trim().toLowerCase();
+      if (title === 'no advisory') return false;
+      if (!re.test((w.heading_en || '') + ' ' + (w.text_en || ''))) return false;
+      if (w.valid_to && w.valid_to < now) return false;
+      return true;
+    }).map(function (w) {
+      return { issued: w.warning_issue && w.warning_issue.issued, title: (w.warning_issue && w.warning_issue.title_en) || '', valid_from: w.valid_from, valid_to: w.valid_to,
+        heading: w.heading_en || (w.warning_issue && w.warning_issue.title_en) || 'Weather warning', text: w.text_en || '', instruction: w.instruction_en || '' };
+    });
+  }
+  async function getJson(url) {
+    const ctl = new AbortController();
+    const timer = setTimeout(function () { ctl.abort(); }, 20000);
+    try {
+      const res = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally { clearTimeout(timer); }
+  }
+  async function refreshLive(manual) {
+    if (busy) return;
+    busy = true;
+    const btn = $('refresh');
+    btn.disabled = true; btn.textContent = '↻ Refreshing…';
+    try {
+      const results = await Promise.allSettled([getJson(CFG.forecastUrl + '?limit=5000'), getJson(CFG.warningUrl + '?limit=200')]);
+      const f = results[0], w = results[1];
+      if (f.status !== 'fulfilled' || !Array.isArray(f.value)) throw (f.reason || new Error('unexpected forecast response'));
+      const rows = normaliseApi(f.value);
+      if (!Object.keys(rows).length) throw new Error('no matching locations in response');
+      state.rows = rows;
+      if (w.status === 'fulfilled' && Array.isArray(w.value)) { state.warnings = relevantWarnings(w.value); state.warningsOk = true; }
+      else { state.warningsOk = false; }
+      state.stamp = new Date(); state.live = true; state.error = '';
+    } catch (err) {
+      state.error = (err && err.message) || 'network error';
+      if (manual) console.warn('Live refresh failed, keeping previous data:', err);
+    } finally {
+      busy = false; btn.disabled = false; btn.textContent = '↻ Refresh now';
+      render();
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function tempText(r) { return (r && r[6] != null) ? (r[6] + '–' + r[7] + '°C') : '–'; }
+
+  function renderMeta() {
+    const upd = $('updated');
+    const t = mytClock(state.stamp);
+    upd.className = state.live ? '' : 'stale';
+    upd.textContent = state.live ? ('Updated ' + t + ' (MYT) · live')
+      : ('Updated ' + t + ' (MYT) · saved snapshot' + (state.error ? ' – live refresh failed, showing saved data' : ''));
+    const anyRow = SNAP.locations.map(function (l) { return todayRow(l.id); }).filter(Boolean)[0];
+    $('today-label').textContent = anyRow ? ('Forecast for ' + mytDay(anyRow[0], true)) : '';
+  }
+  function renderWarnings() {
+    const slot = $('warning-slot');
+    slot.textContent = '';
+    if (state.warnings.length) {
+      state.warnings.forEach(function (w) {
+        const box = el('div', 'alert'); box.setAttribute('role', 'alert');
+        box.appendChild(el('span', 'ico', '⚠️'));
+        const body = el('div');
+        body.appendChild(el('strong', '', w.heading + (w.valid_to ? ' · until ' + w.valid_to.replace('T', ' ').slice(0, 16) + ' MYT' : '')));
+        const det = el('details'); det.appendChild(el('summary', '', 'Read the warning'));
+        det.appendChild(el('p', '', w.text + (w.instruction ? '\n' + w.instruction : '')));
+        body.appendChild(det);
+        const src = el('div'); src.style.marginTop = '4px'; src.style.fontSize = '12px';
+        src.appendChild(document.createTextNode('MET Malaysia warning'));
+        body.appendChild(src);
+        box.appendChild(body); slot.appendChild(box);
+      });
+    } else if (state.warningsOk) {
+      const box = el('div', 'alert ok');
+      box.appendChild(el('span', 'ico', '✅'));
+      box.appendChild(el('div', '', 'No active MET Malaysia warnings mention KL, Selangor, Putrajaya, Johor, Melaka or Penang (checked ' + mytClock(state.stamp) + ' MYT).'));
+      slot.appendChild(box);
+    } else {
+      const box = el('div', 'alert muted');
+      box.appendChild(el('span', 'ico', 'ℹ️'));
+      box.appendChild(el('div', '', 'Weather warnings could not be loaded. Check MET Malaysia (met.gov.my) for the latest warnings.'));
+      slot.appendChild(box);
+    }
+  }
+  function periodSpan(label, malay) { return el('span', '', kindOf(malay)[0] + ' ' + label); }
+
+  function buildCard(loc, r) {
+    const [icon, kind] = kindOf(r[4]);
+    const card = el('article', 'area-card');
+    card.dataset.id = loc.id;
+    const top = el('div', 'card-top');
+    const ic = el('span', 'weather-icon ' + kind, icon); ic.setAttribute('aria-hidden', 'true');
+    top.appendChild(ic);
+    top.appendChild(el('span', 'area-tag', loc.state + ' · ' + loc.type));
+    card.appendChild(top);
+    card.appendChild(el('h3', '', loc.name.replace(/\s+\)/, ')')));
+    const cond = el('p', 'condition', translate(r[4])); cond.title = r[4] || '';
+    card.appendChild(cond);
+    card.appendChild(el('p', 'temp', tempText(r)));
+    const per = el('div', 'periods');
+    per.appendChild(periodSpan('Morning', r[1])); per.appendChild(periodSpan('Afternoon', r[2])); per.appendChild(periodSpan('Night', r[3]));
+    per.title = 'Morning: ' + translate(r[1]) + ' · Afternoon: ' + translate(r[2]) + ' · Night: ' + translate(r[3]);
+    card.appendChild(per);
+    const week = el('details', 'week');
+    week.appendChild(el('summary', '', '7-day outlook'));
+    const ul = el('ul');
+    (state.rows[loc.id] || []).forEach(function (d) {
+      const li = el('li');
+      li.appendChild(el('span', '', mytDay(d[0])));
+      li.appendChild(el('span', '', kindOf(d[4])[0] + ' ' + translate(d[4]) + ' · ' + tempText(d)));
+      ul.appendChild(li);
+    });
+    week.appendChild(ul); card.appendChild(week);
+    const foot = el('p', 'card-foot'); foot.appendChild(document.createTextNode('Today: '));
+    foot.appendChild(el('strong', '', (translateWhen(r[5]) || '—')));
+    card.appendChild(foot);
+    return card;
+  }
+  function matches(loc, r, opts) {
+    const q = $('search').value.trim().toLowerCase();
+    const st = state.stateFilter, ty = $('type-filter').value;
+    const ignoreExtra = opts && opts.stateOnly;
+    if (st && loc.state !== st) return false;
+    if (ignoreExtra) return true;
+    if (q && (loc.name + ' ' + loc.state + ' ' + loc.type + ' ' + translate(r[4])).toLowerCase().indexOf(q) < 0) return false;
+    if (ty && loc.type !== ty) return false;
+    if (state.rainyOnly && !rainy(r[4])) return false;
+    return true;
+  }
+  function renderOutlook() {
+    const box = $('outlook'); box.textContent = '';
+    const stateOrder = ['Kuala Lumpur','Selangor','Putrajaya','Johor','Melaka','Penang'];
+    SNAP.locations.filter(function (l) { return l.type === 'State'; })
+      .sort(function (a,b) { return stateOrder.indexOf(a.state) - stateOrder.indexOf(b.state); })
+      .forEach(function (loc) {
+      const r = todayRow(loc.id); if (!r) return;
+      const [icon, kind] = kindOf(r[4]);
+      if (state.stateFilter && loc.state !== state.stateFilter) return;
+      const c = el('div', 'outlook-card');
+      const ic = el('span', 'weather-icon ' + kind, icon); ic.setAttribute('aria-hidden', 'true');
+      const body = el('div');
+      body.appendChild(el('h3', '', loc.state)); body.firstChild.style.margin = '0';
+      body.appendChild(el('p', '', translate(r[4]) + ' · ' + tempText(r)));
+      body.appendChild(el('p', '', 'Today outlook · ' + translateWhen(r[5])));
+      c.appendChild(ic); c.appendChild(body); box.appendChild(c);
+    });
+  }
+  function jitter(points) {
+    const groups = {};
+    points.forEach(function (p) { const k = p.lat.toFixed(3) + ',' + p.lng.toFixed(3); (groups[k] = groups[k] || []).push(p); });
+    Object.keys(groups).forEach(function (k) {
+      const g = groups[k]; if (g.length < 2) return;
+      g.forEach(function (p, i) { const a = (2 * Math.PI * i) / g.length; p.lat += 0.006 * Math.sin(a); p.lng += 0.006 * Math.cos(a); });
+    });
+  }
+  function renderMap(visible) {
+    if (!layer) return;
+    layer.clearLayers();
+    const pts = visible.filter(function (v) { return v.loc.lat != null; }).map(function (v) { return { v: v, lat: v.loc.lat, lng: v.loc.lng }; });
+    jitter(pts);
+    pts.forEach(function (p) {
+      const loc = p.v.loc, r = p.v.r;
+      const [icon, kind] = kindOf(r[4]);
+      const cond = translate(r[4]);
+      const m = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: 'wx-icon', html: '<div class="wx-pin ' + kind + '">' + icon + '</div>', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -12] }),
+        title: loc.name + ' — ' + cond, alt: loc.name + ', ' + cond, keyboard: true, riseOnHover: true
+      });
+      const pop = el('div', 'wx-pop');
+      pop.appendChild(el('strong', '', loc.name));
+      pop.appendChild(el('em', '', loc.state + ' · ' + loc.type));
+      pop.appendChild(el('span', '', icon + ' ' + cond));
+      pop.appendChild(el('span', '', tempText(r)));
+      pop.appendChild(el('em', '', 'AM: ' + translate(r[1]) + ' · PM: ' + translate(r[2]) + ' · Night: ' + translate(r[3])));
+      m.bindPopup(pop);
+      m.bindTooltip(loc.name + ' — ' + cond, { direction: 'top', offset: [0, -12], opacity: 1 });
+      m.addTo(layer);
+    });
+    fitMap(pts);
+  }
+  function fitMap(pts) {
+    if (!map) return;
+    if (!state.stateFilter) {
+      map.fitBounds(PENINSULA_BOUNDS, { padding: [16, 16], maxZoom: 8 });
+      return;
+    }
+    if (pts.length) {
+      map.fitBounds(pts.map(function (p) { return [p.lat, p.lng]; }), { padding: [28, 28], maxZoom: 11 });
+    }
+  }
+  function render() {
+    renderMeta(); renderWarnings(); renderOutlook();
+    const grid = $('forecast-grid'); grid.textContent = '';
+    const all = SNAP.locations.filter(function (l) { return l.type !== 'State'; })
+      .map(function (l) { return { loc: l, r: todayRow(l.id) }; }).filter(function (v) { return v.r; });
+    const inState = all.filter(function (v) { return matches(v.loc, v.r, { stateOnly: true }); });
+    const visible = all.filter(function (v) { return matches(v.loc, v.r); });
+    visible.forEach(function (v) { grid.appendChild(buildCard(v.loc, v.r)); });
+    if (!visible.length) grid.appendChild(el('div', 'empty', all.length ? 'No locations match your filters.' : 'No forecast data available.'));
+    $('stat-count').textContent = String(inState.length);
+    const rainCount = inState.filter(function (v) { return rainy(v.r[4]); }).length;
+    const rs = $('stat-rain'); rs.textContent = String(rainCount + ' '); rs.appendChild(el('small', '', 'of ' + inState.length));
+    const mins = inState.map(function (v) { return v.r[6]; }).filter(function (x) { return x != null; });
+    const maxs = inState.map(function (v) { return v.r[7]; }).filter(function (x) { return x != null; });
+    $('stat-temp').textContent = mins.length ? (Math.min.apply(null, mins) + '–' + Math.max.apply(null, maxs) + '°C') : '–';
+    $('result-count').textContent = 'Showing ' + visible.length + ' of ' + inState.length + ' locations' + (state.stateFilter ? ' in ' + state.stateFilter : '');
+    if (map) renderMap(visible);
+  }
+
+  /* ---------- map / view ---------- */
+  function storedView() { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } }
+  function storeView(v) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) {} }
+  function storedState() {
+    try { const v = localStorage.getItem(STATE_KEY); return STATE_VALUES.indexOf(v) >= 0 ? v : ''; } catch (e) { return ''; }
+  }
+  function storeState(v) { try { localStorage.setItem(STATE_KEY, v); } catch (e) {} }
+  function setStateFilter(value, persist) {
+    state.stateFilter = value;
+    if (persist) storeState(value);
+    document.querySelectorAll('#state-chips .chip').forEach(function (btn) {
+      const on = btn.getAttribute('data-state') === value;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    render();
+  }
+  function ensureMap() {
+    const mapEl = $('wx-map');
+    if (!window.L) {
+      if (!mapEl.querySelector('.map-fallback')) mapEl.appendChild(el('p', 'map-fallback', 'The map could not be loaded. A network connection is needed to show the map tiles and markers. The card view still works.'));
+      return;
+    }
+    if (!map) {
+      map = L.map(mapEl, { scrollWheelZoom: true }).setView([3.1, 101.6], 10);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+      layer = L.layerGroup().addTo(map);
+      render();
+    }
+    map.invalidateSize();
+    requestAnimationFrame(function () { map.invalidateSize(); });
+  }
+  function showView(view, persist) {
+    const useMap = view === 'map';
+    document.documentElement.classList.toggle('view-map', useMap);
+    $('forecast-grid').hidden = useMap; $('map-panel').hidden = !useMap;
+    $('view-cards').classList.toggle('active', !useMap); $('view-map').classList.toggle('active', useMap);
+    $('view-cards').setAttribute('aria-pressed', String(!useMap)); $('view-map').setAttribute('aria-pressed', String(useMap));
+    if (persist) storeView(useMap ? 'map' : 'cards');
+    if (useMap) ensureMap();
+  }
+
+  $('search').addEventListener('input', render);
+  document.querySelectorAll('#state-chips .chip').forEach(function (btn) {
+    btn.addEventListener('click', function () { setStateFilter(btn.getAttribute('data-state'), true); });
+  });
+  $('type-filter').addEventListener('change', render);
+  $('rain-filter').addEventListener('click', function () {
+    state.rainyOnly = !state.rainyOnly;
+    this.setAttribute('aria-pressed', String(state.rainyOnly)); this.classList.toggle('active', state.rainyOnly);
+    render();
+  });
+  $('view-cards').addEventListener('click', function () { showView('cards', true); });
+  $('view-map').addEventListener('click', function () { showView('map', true); });
+  $('refresh').addEventListener('click', function () { refreshLive(true); });
+
+  setStateFilter(storedState(), false);
+  showView(storedView() === 'map' ? 'map' : 'cards', false);
+  window.__wxReady = refreshLive(false);
+  setInterval(function () { refreshLive(false); }, REFRESH_MS);
+})();
+  </script>
+</body>
+</html>
